@@ -4834,14 +4834,7 @@ body.is-scrolling::-webkit-scrollbar-thumb:hover,
   border: none;
   border-radius: 0;
   padding: 2px 18px;
-}
-
-.trust-metric-box:first-child {
-  padding-left: 0;
-}
-
-.trust-metric-box:last-child {
-  padding-right: 0;
+  text-align: center;
 }
 
 .trust-metric-box:not(:first-child) {
@@ -6063,7 +6056,6 @@ body.is-scrolling::-webkit-scrollbar-thumb:hover,
   }
   .trust-metric-box:nth-child(odd) {
     border-left: none;
-    padding-left: 0;
   }
   .trust-metric-box:nth-child(n + 3) {
     border-top: 1px solid var(--border-subtle);
