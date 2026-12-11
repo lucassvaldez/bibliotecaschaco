@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'bibliotecas_chaco_state_v1';
+  var STORAGE_KEY = 'bibliotecas_chaco_state_v2';
   var DATA = window.CHACO_DATA;
 
   var CATEGORIES = [
@@ -19,6 +19,8 @@
   ];
 
   var LOAN_THEMES = ['forest', 'petroleum', 'slate'];
+
+  var MAX_RESERVATIONS = 5;
 
   var TRUST_LEVELS = [
     {
@@ -259,21 +261,29 @@
 
   function getUserQuotaInfo() {
     var trust = computeTrustProfile();
-    var maxAllowed = trust.level.maxLoans;
+    var maxLoans = trust.level.maxLoans;
+    var maxReservations = MAX_RESERVATIONS;
     var activeLoans = state.loans.length;
     var activeReservations = state.reservations.length;
-    var activeTotal = activeLoans + activeReservations;
-    var bagUnits = getBagTotalUnits();
+    var bagLoanUnits = 0;
+    var bagReserveUnits = 0;
+    for (var i = 0; i < state.bag.length; i++) {
+      if (state.bag[i].type === 'reserve') {
+        bagReserveUnits += 1;
+      } else {
+        bagLoanUnits += Number(state.bag[i].qty || 1);
+      }
+    }
     return {
       trust: trust,
       level: trust.level,
       nextLevel: trust.nextLevel,
-      maxAllowed: maxAllowed,
+      maxLoans: maxLoans,
+      maxReservations: maxReservations,
       activeLoans: activeLoans,
       activeReservations: activeReservations,
-      activeTotal: activeTotal,
-      bagUnits: bagUnits,
-      remaining: Math.max(0, maxAllowed - activeTotal)
+      bagLoanUnits: bagLoanUnits,
+      bagReserveUnits: bagReserveUnits
     };
   }
 
@@ -517,7 +527,7 @@
       : hasStock
         ? 'Pedir préstamo'
         : alreadyReserved
-          ? 'En reserva'
+          ? 'Reservado'
           : 'Reservar';
 
     return (
@@ -634,20 +644,26 @@
 
   function renderBookCard(book) {
     var hasStock = book.availableStock > 0;
+    var alreadyReserved = state.reservations.some(function (r) { return r.bookId === book.id; });
     var inBag = Boolean(findBagItem(book.id));
+    var isReserved = !hasStock && alreadyReserved && !inBag;
     var stockLabel = hasStock
       ? book.availableStock + (book.availableStock === 1 ? ' disponible' : ' disponibles')
-      : 'Solo reserva';
+      : (alreadyReserved ? 'Reservado' : 'Solo reserva');
+    var quickBtnTitle = isReserved
+      ? 'Reservado'
+      : (inBag ? 'Quitar de la bolsa' : 'Agregar a la bolsa');
+    var quickBtnCls = 'book-card__quick-bag' + (inBag ? ' is-in-bag' : '') + (isReserved ? ' is-reserved' : '');
 
     return (
       '<article class="book-card" data-open-book="' + escapeHtml(book.id) + '" tabindex="0" role="button" aria-label="Ver ficha de ' + escapeHtml(book.title) + '">' +
         '<div class="book-card__stage">' +
           (book.isNew ? '<span class="book-card__new-pill">Novedad</span>' : '') +
-          '<button type="button" class="book-card__quick-bag ' + (inBag ? 'is-in-bag' : '') + '" ' +
-            'data-toggle-bag="' + escapeHtml(book.id) + '" ' +
-            'title="' + (inBag ? 'Quitar de la bolsa' : 'Agregar a la bolsa') + '" ' +
-            'aria-label="' + (inBag ? 'Quitar de la bolsa' : 'Agregar a la bolsa') + '">' +
-            (inBag
+          '<button type="button" class="' + quickBtnCls + '" ' +
+            (isReserved ? 'disabled ' : 'data-toggle-bag="' + escapeHtml(book.id) + '" ') +
+            'title="' + quickBtnTitle + '" ' +
+            'aria-label="' + quickBtnTitle + '">' +
+            (inBag || isReserved
               ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
               : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
             ) +
@@ -909,12 +925,20 @@
   function renderShelfBook(book, isOpen, index) {
     var style = getShelfBookStyle(book, index);
     var hasStock = book.availableStock > 0;
+    var alreadyReserved = state.reservations.some(function (r) { return r.bookId === book.id; });
     var inBag = !!findBagItem(book.id);
+    var isReserved = !hasStock && alreadyReserved && !inBag;
     var dotClass = hasStock ? 'shelf-book__dot--green' : 'shelf-book__dot--amber';
     var stockText = hasStock
       ? book.availableStock + ' de ' + book.totalStock + ' disp.'
-      : 'Solo lista de reserva';
-    var actionLabel = inBag ? 'En bolsa ✓' : (hasStock ? 'Préstamo' : 'Reservar');
+      : (alreadyReserved ? 'Reservado · En lista de espera' : 'Solo lista de reserva');
+    var actionLabel = inBag
+      ? 'En bolsa ✓'
+      : hasStock
+        ? 'Préstamo'
+        : alreadyReserved
+          ? 'Reservado'
+          : 'Reservar';
     var fontCls = style.font === 'sans' ? ' shelf-book__spine--sans' : '';
     var inlineVars =
       '--spine-w:' + style.width + 'px;' +
@@ -981,7 +1005,8 @@
               '</div>' +
             '</div>' +
             '<div class="shelf-book__actions">' +
-              '<button type="button" class="btn-primary' + (inBag ? ' is-in-bag' : '') + '" data-toggle-bag="' + escapeHtml(book.id) + '">' +
+              '<button type="button" class="btn-primary' + (inBag ? ' is-in-bag' : '') + (isReserved ? ' is-reserved' : '') + '" ' +
+                (isReserved ? 'disabled' : 'data-toggle-bag="' + escapeHtml(book.id) + '"') + '>' +
                 actionLabel +
               '</button>' +
               '<button type="button" class="btn-secondary" data-open-book="' + escapeHtml(book.id) + '">' +
@@ -1346,7 +1371,7 @@
       : hasStock
         ? 'Préstamo'
         : alreadyReserved
-          ? 'En lista de reserva'
+          ? 'Reservado'
           : 'Reservar';
 
     var duePreview = formatDueDate(state.detailTerm);
@@ -2232,16 +2257,12 @@
     var footerEl = document.getElementById('bag-drawer-footer');
     if (!listEl || !footerEl) return;
 
-    if (state.bagNotice && state.bagNotice.kind === 'limit') {
-      var q = getUserQuotaInfo();
-      var lvl = q.level;
-      var nextLvl = q.nextLevel;
-      var isReserveLimit = state.bagNotice.actionType === 'reserve';
-      var limitVerb = isReserveLimit ? 'reservar' : 'pedir';
-      var usedTotal = q.activeTotal + q.bagUnits;
-      var usedLabel = q.bagUnits > 0
-        ? q.activeTotal + ' en curso · ' + q.bagUnits + ' en bolsa'
-        : usedTotal + ' de ' + q.maxAllowed + ' libros';
+    if (state.bagNotice && state.bagNotice.kind === 'limit-reserve') {
+      var rq = getUserQuotaInfo();
+      var resUsedTotal = rq.activeReservations + rq.bagReserveUnits;
+      var resUsedLabel = rq.bagReserveUnits > 0
+        ? rq.activeReservations + ' en curso · ' + rq.bagReserveUnits + ' en bolsa (máx. ' + rq.maxReservations + ')'
+        : resUsedTotal + ' de ' + rq.maxReservations + ' reservas';
 
       listEl.innerHTML =
         '<div class="bag-confirm">' +
@@ -2251,8 +2272,50 @@
               '<path class="bag-confirm__lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
             '</svg>' +
           '</div>' +
-          '<h4 class="bag-confirm__title">Cupo de nivel alcanzado</h4>' +
-          '<p class="bag-confirm__subtitle">Tu <strong>Nivel ' + lvl.level + ' (' + escapeHtml(lvl.name) + ')</strong> permite hasta <strong>' + q.maxAllowed + ' libros</strong> en simultáneo y no podés ' + limitVerb + ' más ejemplares por ahora.</p>' +
+          '<h4 class="bag-confirm__title">Cupo de reservas alcanzado</h4>' +
+          '<p class="bag-confirm__subtitle">Cada socio puede tener hasta <strong>' + rq.maxReservations + ' reservas</strong> en lista de espera en simultáneo y ya alcanzaste el máximo permitido.</p>' +
+          '<div class="bag-confirm__list">' +
+            '<div class="bag-confirm__item">' +
+              '<span class="bag-confirm__item-label">Límite por socio</span>' +
+              '<span class="bag-confirm__item-val">Hasta ' + rq.maxReservations + ' reservas</span>' +
+            '</div>' +
+            '<div class="bag-confirm__item">' +
+              '<span class="bag-confirm__item-label">Reservas utilizadas</span>' +
+              '<span class="bag-confirm__item-val">' + escapeHtml(resUsedLabel) + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<p class="bag-confirm__hint">' +
+            'Cancelá alguna reserva en curso o quitala de tu bolsa para anotarte en otra lista de espera.' +
+          '</p>' +
+        '</div>';
+
+      footerEl.innerHTML = state.bag.length > 0
+        ? '<button type="button" class="btn-primary" style="width:100%;" data-dismiss-bag-notice="1">Ver mi bolsa</button>' +
+          '<button type="button" class="btn-secondary" style="width:100%;" data-bag-go="reservations">Ver mis reservas</button>'
+        : '<button type="button" class="btn-primary" style="width:100%;" data-bag-go="reservations">Ver mis reservas</button>' +
+          '<button type="button" class="btn-secondary" style="width:100%;" data-close-bag="1">Seguir explorando</button>';
+      return;
+    }
+
+    if (state.bagNotice && state.bagNotice.kind === 'limit-loan') {
+      var q = getUserQuotaInfo();
+      var lvl = q.level;
+      var nextLvl = q.nextLevel;
+      var usedTotal = q.activeLoans + q.bagLoanUnits;
+      var usedLabel = q.bagLoanUnits > 0
+        ? q.activeLoans + ' en curso · ' + q.bagLoanUnits + ' en bolsa'
+        : usedTotal + ' de ' + q.maxLoans + ' libros';
+
+      listEl.innerHTML =
+        '<div class="bag-confirm">' +
+          '<div class="bag-confirm__icon bag-confirm__icon--limit" aria-hidden="true">' +
+            '<svg class="bag-confirm__svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<rect class="bag-confirm__lock-body" x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+              '<path class="bag-confirm__lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+            '</svg>' +
+          '</div>' +
+          '<h4 class="bag-confirm__title">Cupo de préstamos alcanzado</h4>' +
+          '<p class="bag-confirm__subtitle">Tu <strong>Nivel ' + lvl.level + ' (' + escapeHtml(lvl.name) + ')</strong> permite hasta <strong>' + q.maxLoans + ' libros</strong> en simultáneo y no podés pedir más ejemplares por ahora.</p>' +
           '<div class="bag-confirm__list">' +
             '<div class="bag-confirm__item">' +
               '<span class="bag-confirm__item-label">Tu nivel actual</span>' +
@@ -2260,7 +2323,7 @@
             '</div>' +
             '<div class="bag-confirm__item">' +
               '<span class="bag-confirm__item-label">Cupo utilizado</span>' +
-              '<span class="bag-confirm__item-val">' + escapeHtml(usedLabel) + ' (máx. ' + q.maxAllowed + ')</span>' +
+              '<span class="bag-confirm__item-val">' + escapeHtml(usedLabel) + ' (máx. ' + q.maxLoans + ')</span>' +
             '</div>' +
             (nextLvl
               ? '<div class="bag-confirm__item">' +
@@ -2270,7 +2333,7 @@
               : '') +
           '</div>' +
           '<p class="bag-confirm__hint">' +
-            'Quitá un libro de tu bolsa o devolvé/cancelá una solicitud en curso para liberar cupo' +
+            'Quitá un libro de tu bolsa o devolvé/cancelá un préstamo en curso para liberar cupo' +
             (nextLvl
               ? ', o subí al <strong>Nivel ' + nextLvl.level + '</strong> para ampliar tu límite a <strong>' + nextLvl.maxLoans + ' libros</strong>.'
               : '.') +
@@ -2278,7 +2341,7 @@
         '</div>';
 
       footerEl.innerHTML = state.bag.length > 0
-        ? '<button type="button" class="btn-primary" style="width:100%;" data-dismiss-bag-notice="1">Revisar mi bolsa</button>' +
+        ? '<button type="button" class="btn-primary" style="width:100%;" data-dismiss-bag-notice="1">Ver mi bolsa</button>' +
           '<button type="button" class="btn-secondary" style="width:100%;" data-bag-go="profile">Ver mi nivel y beneficios</button>'
         : '<button type="button" class="btn-primary" style="width:100%;" data-bag-go="profile">Ver mi nivel y beneficios</button>' +
           '<button type="button" class="btn-secondary" style="width:100%;" data-close-bag="1">Seguir explorando</button>';
@@ -2943,14 +3006,21 @@
     }
 
     var quota = getUserQuotaInfo();
-    if (quota.activeTotal + quota.bagUnits + 1 > quota.maxAllowed) {
+    if (type === 'reserve') {
+      if (quota.activeReservations + quota.bagReserveUnits + 1 > quota.maxReservations) {
+        state.bagConfirmation = null;
+        state.bagNotice = {
+          kind: 'limit-reserve',
+          bookTitle: book.title
+        };
+        openBagDrawer();
+        return;
+      }
+    } else if (quota.activeLoans + quota.bagLoanUnits + 1 > quota.maxLoans) {
       state.bagConfirmation = null;
       state.bagNotice = {
-        kind: 'limit',
-        actionType: type,
-        bookTitle: book.title,
-        quota: quota,
-        animate: true
+        kind: 'limit-loan',
+        bookTitle: book.title
       };
       openBagDrawer();
       return;
@@ -2995,14 +3065,11 @@
         return;
       }
       var quota = getUserQuotaInfo();
-      if (quota.activeTotal + quota.bagUnits + 1 > quota.maxAllowed) {
+      if (quota.activeLoans + quota.bagLoanUnits + 1 > quota.maxLoans) {
         state.bagConfirmation = null;
         state.bagNotice = {
-          kind: 'limit',
-          actionType: item.type || 'loan',
-          bookTitle: book.title,
-          quota: quota,
-          animate: true
+          kind: 'limit-loan',
+          bookTitle: book.title
         };
         renderBagDrawer();
         return;
@@ -3053,15 +3120,20 @@
   function confirmBagLoans() {
     if (state.bag.length === 0) return;
     var quota = getUserQuotaInfo();
-    if (quota.activeTotal + quota.bagUnits > quota.maxAllowed) {
-      var hasReserveOnly = state.bag.every(function (e) { return e.type === 'reserve'; });
+    if (quota.activeLoans + quota.bagLoanUnits > quota.maxLoans) {
       state.bagConfirmation = null;
       state.bagNotice = {
-        kind: 'limit',
-        actionType: hasReserveOnly ? 'reserve' : 'loan',
-        bookTitle: null,
-        quota: quota,
-        animate: true
+        kind: 'limit-loan',
+        bookTitle: null
+      };
+      renderBagDrawer();
+      return;
+    }
+    if (quota.activeReservations + quota.bagReserveUnits > quota.maxReservations) {
+      state.bagConfirmation = null;
+      state.bagNotice = {
+        kind: 'limit-reserve',
+        bookTitle: null
       };
       renderBagDrawer();
       return;
