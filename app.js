@@ -2131,7 +2131,18 @@
                 var rowCls = 'level-row' +
                   (isCurrent ? ' is-current' : isUnlocked ? ' is-unlocked' : '') +
                   (isSelected ? ' is-selected' : '');
-                var statusText = isCurrent ? 'Nivel actual' : isUnlocked ? 'Desbloqueado' : 'Bloqueado';
+                var lockOpenSvg =
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+                    '<path d="M7 11V7a5 5 0 0 1 9.9-1"></path>' +
+                  '</svg>';
+                var lockClosedSvg =
+                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+                    '<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+                  '</svg>';
+                var statusTitle = isCurrent ? 'Nivel actual' : isUnlocked ? 'Desbloqueado' : 'Bloqueado';
+                var statusContent = isCurrent ? 'Nivel actual' : isUnlocked ? lockOpenSvg : lockClosedSvg;
                 return (
                   '<button type="button" class="' + rowCls + '" data-preview-trust-level="' + lvl.level + '">' +
                     '<span class="level-row__badge" style="' + (isUnlocked ? 'background:' + escapeHtml(lvl.bgTint) + ';color:' + escapeHtml(lvl.accent) + ';' : '') + '">' +
@@ -2144,7 +2155,7 @@
                       '</div>' +
                       '<p class="level-row__benefit">' + escapeHtml(lvl.benefit) + '</p>' +
                     '</div>' +
-                    '<span class="level-row__status">' + statusText + '</span>' +
+                    '<span class="level-row__status" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusContent + '</span>' +
                   '</button>'
                 );
               }).join('') +
