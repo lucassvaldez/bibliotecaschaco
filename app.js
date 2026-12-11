@@ -115,6 +115,8 @@
     detailNotice: null, // { type: 'loan'|'reserve', message: string }
     bagTerm: 14,
     bagModality: 'digital',
+    bagConfirmation: null,
+    bagNotice: null,
     previewTrustLevel: null,
     historyFilter: 'all',
     historyPage: 1,
@@ -128,6 +130,8 @@
     notifications: [],
     activityLog: []
   };
+
+  var pendingConfirmCallback = null;
 
   /* ------------------------------------------------------------------------
      Utilidades
@@ -253,6 +257,26 @@
     return total;
   }
 
+  function getUserQuotaInfo() {
+    var trust = computeTrustProfile();
+    var maxAllowed = trust.level.maxLoans;
+    var activeLoans = state.loans.length;
+    var activeReservations = state.reservations.length;
+    var activeTotal = activeLoans + activeReservations;
+    var bagUnits = getBagTotalUnits();
+    return {
+      trust: trust,
+      level: trust.level,
+      nextLevel: trust.nextLevel,
+      maxAllowed: maxAllowed,
+      activeLoans: activeLoans,
+      activeReservations: activeReservations,
+      activeTotal: activeTotal,
+      bagUnits: bagUnits,
+      remaining: Math.max(0, maxAllowed - activeTotal)
+    };
+  }
+
   function normalizeBag(rawBag) {
     if (!Array.isArray(rawBag)) return [];
     var merged = [];
@@ -361,6 +385,8 @@
     state.onlyAvailable = false;
     state.onlyNew = false;
     state.detailNotice = null;
+    state.bagConfirmation = null;
+    state.bagNotice = null;
     state.selectedBookId = null;
     state.previewTrustLevel = null;
     state.historyFilter = 'all';
@@ -558,15 +584,29 @@
     var book = getBookById(loan.bookId);
     if (!book) return '';
 
-    var isUrgent = loan.daysRemaining <= 5;
-    var dueText =
-      loan.modality === 'digital'
+    var isPending = loan.status === 'pending';
+    var isUrgent = !isPending && loan.daysRemaining <= 5;
+    var dueText = isPending
+      ? 'Solicitud en curso · ' + loan.modalityLabel
+      : loan.modality === 'digital'
         ? 'Vence en ' + loan.daysRemaining + ' días · Digital'
         : 'Vence en ' + loan.daysRemaining + ' días · ' + loan.modalityLabel;
 
     var bgLayer = book.cover
       ? '<img class="featured-card__bg-img" src="' + escapeHtml(book.cover) + '" alt="" aria-hidden="true">'
       : '<div class="featured-card__bg-typo featured-card__bg-typo--' + escapeHtml(book.coverTheme || 'azul-noche') + '" aria-hidden="true"></div>';
+
+    var actionsHtml = isPending
+      ? '<button type="button" class="loan-action-btn loan-action-btn--cancel" data-cancel-loan="' + escapeHtml(loan.loanId) + '">' +
+          'Cancelar solicitud' +
+        '</button>'
+      : '<button type="button" class="loan-action-btn" data-renew-loan="' + escapeHtml(loan.loanId) + '" ' +
+          (loan.renewed ? 'disabled' : '') + '>' +
+          (loan.renewed ? 'Renovado' : 'Renovar +7d') +
+        '</button>' +
+        '<button type="button" class="loan-action-btn loan-action-btn--ghost" data-return-loan="' + escapeHtml(loan.loanId) + '">' +
+          'Devolver' +
+        '</button>';
 
     return (
       '<article class="loan-card">' +
@@ -575,19 +615,13 @@
           renderBookCover(book, 'md') +
         '</div>' +
         '<div class="loan-card__body">' +
-          '<span class="loan-card__due ' + (isUrgent ? 'loan-card__due--urgent' : '') + '">' +
+          '<span class="loan-card__due ' + (isPending ? 'loan-card__due--pending' : isUrgent ? 'loan-card__due--urgent' : '') + '">' +
             escapeHtml(dueText) +
           '</span>' +
           '<h3 class="loan-card__title" data-open-book="' + escapeHtml(book.id) + '">' + escapeHtml(book.title) + '</h3>' +
           '<p class="loan-card__author">' + escapeHtml(book.author) + '</p>' +
           '<div class="loan-card__actions">' +
-            '<button type="button" class="loan-action-btn" data-renew-loan="' + escapeHtml(loan.loanId) + '" ' +
-              (loan.renewed ? 'disabled' : '') + '>' +
-              (loan.renewed ? 'Renovado' : 'Renovar +7d') +
-            '</button>' +
-            '<button type="button" class="loan-action-btn loan-action-btn--ghost" data-return-loan="' + escapeHtml(loan.loanId) + '">' +
-              'Devolver' +
-            '</button>' +
+            actionsHtml +
           '</div>' +
         '</div>' +
       '</article>'
@@ -654,29 +688,35 @@
     var bar = document.getElementById('active-filters-bar');
     if (!bar) return;
 
+    var closeIconSvg =
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+        '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+      '</svg>';
+
     var tags = [];
     if (state.searchQuery.trim()) {
       tags.push(
         '<span class="filter-tag">Búsqueda: "' + escapeHtml(state.searchQuery.trim()) + '" ' +
-        '<button type="button" data-clear-filter="search" aria-label="Quitar búsqueda">&times;</button></span>'
+        '<button type="button" data-clear-filter="search" aria-label="Quitar búsqueda">' + closeIconSvg + '</button></span>'
       );
     }
     if (state.selectedAuthor) {
       tags.push(
         '<span class="filter-tag">Autor: ' + escapeHtml(state.selectedAuthor) + ' ' +
-        '<button type="button" data-clear-filter="author" aria-label="Quitar filtro de autor">&times;</button></span>'
+        '<button type="button" data-clear-filter="author" aria-label="Quitar filtro de autor">' + closeIconSvg + '</button></span>'
       );
     }
     if (state.onlyAvailable) {
       tags.push(
         '<span class="filter-tag">Disponibles ahora ' +
-        '<button type="button" data-clear-filter="available" aria-label="Quitar filtro disponibles">&times;</button></span>'
+        '<button type="button" data-clear-filter="available" aria-label="Quitar filtro disponibles">' + closeIconSvg + '</button></span>'
       );
     }
     if (state.onlyNew) {
       tags.push(
         '<span class="filter-tag">Novedades ' +
-        '<button type="button" data-clear-filter="new" aria-label="Quitar filtro novedades">&times;</button></span>'
+        '<button type="button" data-clear-filter="new" aria-label="Quitar filtro novedades">' + closeIconSvg + '</button></span>'
       );
     }
 
@@ -1602,10 +1642,10 @@
 
     if (state.reservations.length === 0) {
       list.innerHTML =
-        '<div class="empty-state">' +
+        '<div class="empty-state" style="grid-column: 1 / -1;">' +
           '<h3>No tenés reservas pendientes</h3>' +
           '<p>Cuando un libro tenga stock en 0 ("Solo reserva"), podés anotarte en la lista de espera desde su ficha.</p>' +
-          '<button type="button" class="btn-secondary" data-nav-go="catalog">Explorar catálogo</button>' +
+          '<button type="button" class="btn-primary" data-nav-go="catalog">Ir al catálogo</button>' +
         '</div>';
       return;
     }
@@ -1613,6 +1653,10 @@
     list.innerHTML = state.reservations.map(function (res) {
       var book = getBookById(res.bookId);
       if (!book) return '';
+      var isPending = res.status === 'pending';
+      var statusLabel = isPending
+        ? 'Solicitud en curso · Puesto #' + res.queuePosition
+        : 'Puesto #' + res.queuePosition + ' en espera';
       return (
         '<div class="list-item-card">' +
           '<div class="list-item-card__left">' +
@@ -1627,9 +1671,9 @@
             '</div>' +
           '</div>' +
           '<div class="list-item-card__actions">' +
-            '<span class="pill-status pill-status--amber">Puesto #' + res.queuePosition + ' en espera</span>' +
-            '<button type="button" class="btn-secondary" style="height:36px;padding:0 12px;font-size:12.5px;" data-cancel-reservation="' + escapeHtml(res.reservationId) + '">' +
-              'Cancelar' +
+            '<span class="pill-status pill-status--amber">' + escapeHtml(statusLabel) + '</span>' +
+            '<button type="button" class="btn-cancel-request" data-cancel-reservation="' + escapeHtml(res.reservationId) + '">' +
+              'Cancelar solicitud' +
             '</button>' +
           '</div>' +
         '</div>'
@@ -1766,7 +1810,9 @@
       modality: entry.modality || 'Digital',
       date: entry.date || formatTodayShort(),
       pointsDelta: Number(entry.pointsDelta || 0),
-      coverTheme: entry.coverTheme || 'azul-noche'
+      coverTheme: entry.coverTheme || 'azul-noche',
+      status: entry.status || null,
+      refId: entry.refId || null
     });
   }
 
@@ -1833,6 +1879,18 @@
               ? renderBookCover(book, 'sm')
               : renderTypoCover({ title: item.title, author: item.author, coverTheme: item.coverTheme || 'azul-noche' }, 'sm');
             var canReborrow = book && book.availableStock > 0 && !findBagItem(book.id);
+            var isPendingLoan = item.status === 'pending' && item.type === 'loan' && item.refId &&
+              state.loans.some(function (l) { return l.loanId === item.refId; });
+            var isPendingReserve = item.status === 'pending' && item.type === 'reserve' && item.refId &&
+              state.reservations.some(function (r) { return r.reservationId === item.refId; });
+            var isPendingRequest = isPendingLoan || isPendingReserve;
+            var actionExtraHtml = isPendingLoan
+              ? '<button type="button" class="btn-cancel-request" data-cancel-loan="' + escapeHtml(item.refId) + '">Cancelar solicitud</button>'
+              : isPendingReserve
+                ? '<button type="button" class="btn-cancel-request" data-cancel-reservation="' + escapeHtml(item.refId) + '">Cancelar solicitud</button>'
+                : (canReborrow
+                    ? '<button type="button" class="btn-primary" style="height:36px;padding:0 14px;font-size:12.5px;" data-toggle-bag="' + escapeHtml(book.id) + '">Volver a pedir</button>'
+                    : '');
 
             return (
               '<article class="history-card">' +
@@ -1845,6 +1903,7 @@
                   '<div class="history-card__info">' +
                     '<div class="history-card__top">' +
                       '<span class="history-type-pill ' + meta.cls + '">' + escapeHtml(meta.label) + '</span>' +
+                      (isPendingRequest ? '<span class="history-status-pill history-status-pill--pending">Solicitud en curso</span>' : '') +
                       '<span class="history-card__date">' + escapeHtml(item.date) + '</span>' +
                       (item.pointsDelta > 0 ? '<span class="history-points-pill">+' + item.pointsDelta + ' pts</span>' : '') +
                     '</div>' +
@@ -1859,10 +1918,7 @@
                     ? '<button type="button" class="btn-secondary" style="height:36px;padding:0 12px;font-size:12.5px;" data-open-book="' + escapeHtml(book.id) + '">Ver ficha</button>'
                     : ''
                   ) +
-                  (canReborrow
-                    ? '<button type="button" class="btn-primary" style="height:36px;padding:0 14px;font-size:12.5px;" data-toggle-bag="' + escapeHtml(book.id) + '">Volver a pedir</button>'
-                    : ''
-                  ) +
+                  actionExtraHtml +
                 '</div>' +
               '</article>'
             );
@@ -2175,6 +2231,107 @@
     var listEl = document.getElementById('bag-items-list');
     var footerEl = document.getElementById('bag-drawer-footer');
     if (!listEl || !footerEl) return;
+
+    if (state.bagNotice && state.bagNotice.kind === 'limit') {
+      var q = getUserQuotaInfo();
+      var lvl = q.level;
+      var nextLvl = q.nextLevel;
+      var isReserveLimit = state.bagNotice.actionType === 'reserve';
+      var limitVerb = isReserveLimit ? 'reservar' : 'pedir';
+      var usedTotal = q.activeTotal + q.bagUnits;
+      var usedLabel = q.bagUnits > 0
+        ? q.activeTotal + ' en curso · ' + q.bagUnits + ' en bolsa'
+        : usedTotal + ' de ' + q.maxAllowed + ' libros';
+
+      listEl.innerHTML =
+        '<div class="bag-confirm">' +
+          '<div class="bag-confirm__icon bag-confirm__icon--limit" aria-hidden="true">' +
+            '<svg class="bag-confirm__svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<rect class="bag-confirm__lock-body" x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>' +
+              '<path class="bag-confirm__lock-shackle" d="M7 11V7a5 5 0 0 1 10 0v4"></path>' +
+            '</svg>' +
+          '</div>' +
+          '<h4 class="bag-confirm__title">Cupo de nivel alcanzado</h4>' +
+          '<p class="bag-confirm__subtitle">Tu <strong>Nivel ' + lvl.level + ' (' + escapeHtml(lvl.name) + ')</strong> permite hasta <strong>' + q.maxAllowed + ' libros</strong> en simultáneo y no podés ' + limitVerb + ' más ejemplares por ahora.</p>' +
+          '<div class="bag-confirm__list">' +
+            '<div class="bag-confirm__item">' +
+              '<span class="bag-confirm__item-label">Tu nivel actual</span>' +
+              '<span class="bag-confirm__item-val">Nivel ' + lvl.level + ' · ' + escapeHtml(lvl.name) + '</span>' +
+            '</div>' +
+            '<div class="bag-confirm__item">' +
+              '<span class="bag-confirm__item-label">Cupo utilizado</span>' +
+              '<span class="bag-confirm__item-val">' + escapeHtml(usedLabel) + ' (máx. ' + q.maxAllowed + ')</span>' +
+            '</div>' +
+            (nextLvl
+              ? '<div class="bag-confirm__item">' +
+                  '<span class="bag-confirm__item-label">Nivel ' + nextLvl.level + ' (' + escapeHtml(nextLvl.name) + ')</span>' +
+                  '<span class="bag-confirm__item-val">Hasta ' + nextLvl.maxLoans + ' libros</span>' +
+                '</div>'
+              : '') +
+          '</div>' +
+          '<p class="bag-confirm__hint">' +
+            'Quitá un libro de tu bolsa o devolvé/cancelá una solicitud en curso para liberar cupo' +
+            (nextLvl
+              ? ', o subí al <strong>Nivel ' + nextLvl.level + '</strong> para ampliar tu límite a <strong>' + nextLvl.maxLoans + ' libros</strong>.'
+              : '.') +
+          '</p>' +
+        '</div>';
+
+      footerEl.innerHTML = state.bag.length > 0
+        ? '<button type="button" class="btn-primary" style="width:100%;" data-dismiss-bag-notice="1">Revisar mi bolsa</button>' +
+          '<button type="button" class="btn-secondary" style="width:100%;" data-bag-go="profile">Ver mi nivel y beneficios</button>'
+        : '<button type="button" class="btn-primary" style="width:100%;" data-bag-go="profile">Ver mi nivel y beneficios</button>' +
+          '<button type="button" class="btn-secondary" style="width:100%;" data-close-bag="1">Seguir explorando</button>';
+      return;
+    }
+
+    if (state.bag.length === 0 && state.bagConfirmation) {
+      var conf = state.bagConfirmation;
+      var confParts = [];
+      if (conf.loanCount > 0) confParts.push(conf.loanCount + (conf.loanCount === 1 ? ' préstamo' : ' préstamos'));
+      if (conf.reserveCount > 0) confParts.push(conf.reserveCount + (conf.reserveCount === 1 ? ' reserva' : ' reservas'));
+
+      var primaryGoView = conf.loanCount > 0 && conf.reserveCount === 0
+        ? 'loans'
+        : conf.reserveCount > 0 && conf.loanCount === 0
+          ? 'reservations'
+          : 'history';
+      var primaryGoLabel = primaryGoView === 'loans'
+        ? 'Ver Mis Préstamos'
+        : primaryGoView === 'reservations'
+          ? 'Ver Mis Reservas'
+          : 'Ver Mi Historial';
+
+      listEl.innerHTML =
+        '<div class="bag-confirm">' +
+          '<div class="bag-confirm__icon" aria-hidden="true">' +
+            '<svg class="bag-confirm__svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' +
+              '<polyline class="bag-confirm__check" points="4 12 9 17 20 6"></polyline>' +
+            '</svg>' +
+          '</div>' +
+          '<h4 class="bag-confirm__title">¡Solicitud confirmada!</h4>' +
+          '<p class="bag-confirm__subtitle">Tu solicitud quedó registrada en curso (<strong>' + escapeHtml(confParts.join(' y ')) + '</strong>).</p>' +
+          '<div class="bag-confirm__list">' +
+            conf.items.map(function (cItem) {
+              var isRes = cItem.type === 'reserve';
+              return (
+                '<div class="bag-confirm__item">' +
+                  '<span class="bag-confirm__item-title">' + escapeHtml(cItem.title) + (cItem.qty > 1 ? ' ×' + cItem.qty : '') + '</span>' +
+                  '<span class="bag-type-pill ' + (isRes ? 'bag-type-pill--reserve' : 'bag-type-pill--loan') + '">' +
+                    (isRes ? 'Reserva' : 'Préstamo') +
+                  '</span>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+          '<p class="bag-confirm__hint">Podés verla como <strong>Solicitud en curso</strong> o cancelarla desde Mis Préstamos, Mis Reservas o Mi Historial.</p>' +
+        '</div>';
+
+      footerEl.innerHTML =
+        '<button type="button" class="btn-primary" style="width:100%;" data-bag-go="' + primaryGoView + '">' + primaryGoLabel + '</button>' +
+        '<button type="button" class="btn-secondary" style="width:100%;" data-close-bag="1">Seguir explorando</button>';
+      return;
+    }
 
     if (state.bag.length === 0) {
       listEl.innerHTML =
@@ -2554,7 +2711,7 @@
      Acciones de negocio: Préstamos, Reservas, Renovación y Devolución
      ------------------------------------------------------------------------ */
 
-  function createLoanForBook(book, modality, termDays, keepInBag) {
+  function createLoanForBook(book, modality, termDays, keepInBag, options) {
     if (!book || book.availableStock <= 0) return null;
 
     book.availableStock -= 1;
@@ -2580,6 +2737,8 @@
       daysRemaining: Number(termDays),
       termDays: Number(termDays),
       renewed: false,
+      status: (options && options.status) || 'active',
+      createdAt: formatTodayShort(),
       theme: LOAN_THEMES[state.loans.length % LOAN_THEMES.length]
     };
 
@@ -2665,6 +2824,56 @@
     }
   }
 
+  function handleCancelLoan(loanId) {
+    for (var i = 0; i < state.loans.length; i++) {
+      if (state.loans[i].loanId === loanId) {
+        var loan = state.loans.splice(i, 1)[0];
+        var book = getBookById(loan.bookId);
+        if (book) {
+          book.availableStock = Math.min(book.totalStock, book.availableStock + 1);
+        }
+
+        var updatedLog = false;
+        for (var ai = 0; ai < state.activityLog.length; ai++) {
+          var entry = state.activityLog[ai];
+          if (entry.refId === loanId && entry.status === 'pending') {
+            entry.status = 'cancelled';
+            entry.type = 'cancel';
+            entry.pointsDelta = 0;
+            entry.modality = loan.modalityLabel + ' · Solicitud cancelada';
+            updatedLog = true;
+            break;
+          }
+        }
+        if (!updatedLog && book) {
+          logActivity({
+            type: 'cancel',
+            bookId: book.id,
+            title: book.title,
+            author: book.author,
+            modality: loan.modalityLabel + ' · Solicitud cancelada',
+            pointsDelta: 0,
+            coverTheme: book.coverTheme
+          });
+        }
+
+        if (book && book.availableStock > 0) {
+          for (var ri = 0; ri < state.reservations.length; ri++) {
+            if (state.reservations[ri].bookId === book.id) {
+              notifyReservationAvailable(book, state.reservations[ri].reservationId);
+              break;
+            }
+          }
+        }
+
+        saveState();
+        renderAll();
+        showToast('Solicitud de préstamo cancelada.');
+        return;
+      }
+    }
+  }
+
   function handleCancelReservation(resId) {
     var removedRes = null;
     for (var i = 0; i < state.reservations.length; i++) {
@@ -2677,22 +2886,36 @@
       return r.reservationId !== resId;
     });
     if (removedRes) {
-      var resBook = getBookById(removedRes.bookId);
-      if (resBook) {
-        logActivity({
-          type: 'cancel',
-          bookId: resBook.id,
-          title: resBook.title,
-          author: resBook.author,
-          modality: 'Lista de espera cancelada',
-          pointsDelta: 0,
-          coverTheme: resBook.coverTheme
-        });
+      var updatedLog = false;
+      for (var ai = 0; ai < state.activityLog.length; ai++) {
+        var entry = state.activityLog[ai];
+        if (entry.refId === resId && entry.status === 'pending') {
+          entry.status = 'cancelled';
+          entry.type = 'cancel';
+          entry.pointsDelta = 0;
+          entry.modality = 'Solicitud de reserva cancelada';
+          updatedLog = true;
+          break;
+        }
+      }
+      if (!updatedLog) {
+        var resBook = getBookById(removedRes.bookId);
+        if (resBook) {
+          logActivity({
+            type: 'cancel',
+            bookId: resBook.id,
+            title: resBook.title,
+            author: resBook.author,
+            modality: 'Lista de espera cancelada',
+            pointsDelta: 0,
+            coverTheme: resBook.coverTheme
+          });
+        }
       }
     }
     saveState();
     renderAll();
-    showToast('Reserva cancelada.');
+    showToast('Solicitud de reserva cancelada.');
   }
 
   function addBookToBag(bookId, options) {
@@ -2719,6 +2942,22 @@
       return;
     }
 
+    var quota = getUserQuotaInfo();
+    if (quota.activeTotal + quota.bagUnits + 1 > quota.maxAllowed) {
+      state.bagConfirmation = null;
+      state.bagNotice = {
+        kind: 'limit',
+        actionType: type,
+        bookTitle: book.title,
+        quota: quota,
+        animate: true
+      };
+      openBagDrawer();
+      return;
+    }
+
+    state.bagConfirmation = null;
+    state.bagNotice = null;
     state.bag.push({ bookId: bookId, type: type, qty: 1 });
     saveState();
     updateBadges();
@@ -2755,8 +2994,22 @@
         showToast('Alcanzaste el máximo de ejemplares disponibles para "' + book.title + '".', 'amber');
         return;
       }
+      var quota = getUserQuotaInfo();
+      if (quota.activeTotal + quota.bagUnits + 1 > quota.maxAllowed) {
+        state.bagConfirmation = null;
+        state.bagNotice = {
+          kind: 'limit',
+          actionType: item.type || 'loan',
+          bookTitle: book.title,
+          quota: quota,
+          animate: true
+        };
+        renderBagDrawer();
+        return;
+      }
       item.qty += 1;
     } else if (delta < 0) {
+      state.bagNotice = null;
       item.qty -= 1;
       if (item.qty <= 0) {
         removeBagBook(bookId);
@@ -2775,6 +3028,7 @@
 
   function removeBagBook(bookId) {
     var book = getBookById(bookId);
+    state.bagNotice = null;
     state.bag = state.bag.filter(function (entry) { return entry.bookId !== bookId; });
     saveState();
     updateBadges();
@@ -2787,6 +3041,7 @@
 
   function clearBag() {
     if (state.bag.length === 0) return;
+    state.bagNotice = null;
     state.bag = [];
     saveState();
     updateBadges();
@@ -2797,10 +3052,25 @@
 
   function confirmBagLoans() {
     if (state.bag.length === 0) return;
+    var quota = getUserQuotaInfo();
+    if (quota.activeTotal + quota.bagUnits > quota.maxAllowed) {
+      var hasReserveOnly = state.bag.every(function (e) { return e.type === 'reserve'; });
+      state.bagConfirmation = null;
+      state.bagNotice = {
+        kind: 'limit',
+        actionType: hasReserveOnly ? 'reserve' : 'loan',
+        bookTitle: null,
+        quota: quota,
+        animate: true
+      };
+      renderBagDrawer();
+      return;
+    }
     var prevLevel = computeTrustProfile().level;
     var loanCount = 0;
     var reserveCount = 0;
     var lastBookId = null;
+    var confirmedItems = [];
     var items = state.bag.slice();
 
     items.forEach(function (entry) {
@@ -2810,10 +3080,12 @@
 
       if (entry.type === 'loan' && book.availableStock > 0) {
         var units = Math.min(Number(entry.qty || 1), book.availableStock);
+        var createdCountForEntry = 0;
         for (var u = 0; u < units; u++) {
-          var createdLoan = createLoanForBook(book, state.bagModality, state.bagTerm, true);
+          var createdLoan = createLoanForBook(book, state.bagModality, state.bagTerm, true, { status: 'pending' });
           if (createdLoan) {
             loanCount += 1;
+            createdCountForEntry += 1;
             logActivity({
               type: 'loan',
               bookId: book.id,
@@ -2821,18 +3093,30 @@
               author: book.author,
               modality: createdLoan.modalityLabel + ' · ' + state.bagTerm + ' días',
               pointsDelta: 15,
-              coverTheme: book.coverTheme
+              coverTheme: book.coverTheme,
+              status: 'pending',
+              refId: createdLoan.loanId
             });
           }
+        }
+        if (createdCountForEntry > 0) {
+          confirmedItems.push({
+            title: book.title,
+            author: book.author,
+            type: 'loan',
+            qty: createdCountForEntry
+          });
         }
       } else {
         var already = state.reservations.some(function (r) { return r.bookId === book.id; });
         if (!already) {
+          var resId = 'res-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
           state.reservations.unshift({
-            reservationId: 'res-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            reservationId: resId,
             bookId: book.id,
             queuePosition: 1,
-            createdAt: formatTodayShort()
+            createdAt: formatTodayShort(),
+            status: 'pending'
           });
           reserveCount += 1;
           logActivity({
@@ -2842,13 +3126,28 @@
             author: book.author,
             modality: 'Lista de espera · Puesto #1',
             pointsDelta: 0,
-            coverTheme: book.coverTheme
+            coverTheme: book.coverTheme,
+            status: 'pending',
+            refId: resId
+          });
+          confirmedItems.push({
+            title: book.title,
+            author: book.author,
+            type: 'reserve',
+            qty: 1
           });
         }
       }
     });
 
     state.bag = [];
+    if (loanCount + reserveCount > 0) {
+      state.bagConfirmation = {
+        loanCount: loanCount,
+        reserveCount: reserveCount,
+        items: confirmedItems
+      };
+    }
 
     if (state.currentView === 'detail' && state.selectedBookId === lastBookId) {
       var selBook = getBookById(state.selectedBookId);
@@ -2860,7 +3159,6 @@
     }
 
     saveState();
-    closeBagDrawer();
     renderAll();
     if (state.currentView === 'detail' && loanCount > 0) {
       renderDetailView(true);
@@ -2891,9 +3189,141 @@
   }
 
   function closeBagDrawer() {
+    state.bagConfirmation = null;
+    state.bagNotice = null;
     document.getElementById('bag-drawer').classList.remove('is-open');
     document.getElementById('bag-drawer').setAttribute('aria-hidden', 'true');
     document.getElementById('drawer-backdrop').classList.remove('is-open');
+  }
+
+  function openConfirmModal(opts) {
+    var modal = document.getElementById('confirm-modal');
+    if (!modal) return;
+    var kickerEl = document.getElementById('confirm-modal-kicker');
+    var titleEl = document.getElementById('confirm-modal-title');
+    var msgEl = document.getElementById('confirm-modal-message');
+    var cancelBtn = document.getElementById('btn-cancel-confirm-modal');
+    var acceptBtn = document.getElementById('btn-accept-confirm-modal');
+
+    if (kickerEl) kickerEl.textContent = (opts && opts.kicker) || 'Confirmar acción';
+    if (titleEl) titleEl.textContent = (opts && opts.title) || '¿Deseás continuar?';
+    if (msgEl) msgEl.textContent = (opts && opts.message) || '';
+    if (cancelBtn) cancelBtn.textContent = (opts && opts.cancelLabel) || 'Volver';
+    if (acceptBtn) {
+      acceptBtn.textContent = (opts && opts.confirmLabel) || 'Confirmar';
+      acceptBtn.className = (opts && opts.tone === 'danger') ? 'btn-danger' : 'btn-primary';
+    }
+
+    pendingConfirmCallback = (opts && typeof opts.onConfirm === 'function') ? opts.onConfirm : null;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeConfirmModal() {
+    pendingConfirmCallback = null;
+    var modal = document.getElementById('confirm-modal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  function requestReturnLoan(loanId, fromLimitDrawer) {
+    var bookTitle = 'este ejemplar';
+    for (var i = 0; i < state.loans.length; i++) {
+      if (state.loans[i].loanId === loanId) {
+        var book = getBookById(state.loans[i].bookId);
+        if (book) bookTitle = '"' + book.title + '"';
+        break;
+      }
+    }
+    openConfirmModal({
+      kicker: 'Devolución de préstamo',
+      title: '¿Deseás devolver este ejemplar?',
+      message: 'Vas a registrar la devolución de ' + bookTitle + '. El libro volverá al stock disponible y sumarás +35 pts de confianza.',
+      cancelLabel: 'Cancelar',
+      confirmLabel: 'Sí, devolver',
+      tone: 'primary',
+      onConfirm: function () {
+        if (fromLimitDrawer && state.bagNotice) state.bagNotice.animate = false;
+        handleReturnLoan(loanId);
+      }
+    });
+  }
+
+  function requestCancelLoan(loanId, fromLimitDrawer) {
+    var bookTitle = 'este ejemplar';
+    for (var i = 0; i < state.loans.length; i++) {
+      if (state.loans[i].loanId === loanId) {
+        var book = getBookById(state.loans[i].bookId);
+        if (book) bookTitle = '"' + book.title + '"';
+        break;
+      }
+    }
+    openConfirmModal({
+      kicker: 'Solicitud en curso',
+      title: '¿Deseás cancelar esta solicitud?',
+      message: 'Se anulará tu solicitud de préstamo para ' + bookTitle + ' y el ejemplar volverá a quedar disponible en el catálogo.',
+      cancelLabel: 'Volver',
+      confirmLabel: 'Sí, cancelar solicitud',
+      tone: 'danger',
+      onConfirm: function () {
+        if (fromLimitDrawer && state.bagNotice) state.bagNotice.animate = false;
+        handleCancelLoan(loanId);
+      }
+    });
+  }
+
+  function requestCancelReservation(resId, fromLimitDrawer) {
+    var bookTitle = 'este ejemplar';
+    for (var i = 0; i < state.reservations.length; i++) {
+      if (state.reservations[i].reservationId === resId) {
+        var book = getBookById(state.reservations[i].bookId);
+        if (book) bookTitle = '"' + book.title + '"';
+        break;
+      }
+    }
+    openConfirmModal({
+      kicker: 'Lista de espera',
+      title: '¿Deseás cancelar esta reserva?',
+      message: 'Vas a salir de la lista de espera para ' + bookTitle + ' y perderás tu puesto actual.',
+      cancelLabel: 'Volver',
+      confirmLabel: 'Sí, cancelar reserva',
+      tone: 'danger',
+      onConfirm: function () {
+        if (fromLimitDrawer && state.bagNotice) state.bagNotice.animate = false;
+        handleCancelReservation(resId);
+      }
+    });
+  }
+
+  function requestClearBag() {
+    if (state.bag.length === 0) return;
+    var totalUnits = getBagTotalUnits();
+    openConfirmModal({
+      kicker: 'Bolsa de préstamo',
+      title: '¿Deseás vaciar tu bolsa?',
+      message: 'Se quitarán los ' + totalUnits + (totalUnits === 1 ? ' ejemplar' : ' ejemplares') + ' que tenés seleccionados para confirmar.',
+      cancelLabel: 'Volver',
+      confirmLabel: 'Sí, vaciar bolsa',
+      tone: 'danger',
+      onConfirm: function () {
+        clearBag();
+      }
+    });
+  }
+
+  function requestResetDemoData() {
+    openConfirmModal({
+      kicker: 'Restauración del sistema',
+      title: '¿Deseás restaurar los datos de demostración?',
+      message: 'Se restablecerán los préstamos, reservas, historial y puntos al estado inicial de prueba. Esta acción no se puede deshacer.',
+      cancelLabel: 'Cancelar',
+      confirmLabel: 'Sí, restaurar',
+      tone: 'danger',
+      onConfirm: function () {
+        resetDemoData();
+      }
+    });
   }
 
   function triggerBagAttention(label) {
@@ -3187,16 +3617,38 @@
 
     // Modal de cierre de sesión
     var logoutModal = document.getElementById('logout-modal');
+    function closeLogoutModal() {
+      logoutModal.classList.remove('is-open');
+      logoutModal.setAttribute('aria-hidden', 'true');
+    }
     document.getElementById('btn-logout').addEventListener('click', function () {
       logoutModal.classList.add('is-open');
+      logoutModal.setAttribute('aria-hidden', 'false');
     });
-    document.getElementById('btn-cancel-logout').addEventListener('click', function () {
-      logoutModal.classList.remove('is-open');
-    });
+    document.getElementById('btn-close-logout').addEventListener('click', closeLogoutModal);
+    document.getElementById('btn-cancel-logout').addEventListener('click', closeLogoutModal);
     document.getElementById('btn-confirm-logout').addEventListener('click', function () {
-      logoutModal.classList.remove('is-open');
+      closeLogoutModal();
       showToast('Sesión cerrada en modo demostración. ¡Hasta pronto, Lucas!');
     });
+    logoutModal.addEventListener('click', function (e) {
+      if (e.target === logoutModal) closeLogoutModal();
+    });
+
+    // Modal de confirmación de acciones
+    var confirmModal = document.getElementById('confirm-modal');
+    if (confirmModal) {
+      document.getElementById('btn-close-confirm-modal').addEventListener('click', closeConfirmModal);
+      document.getElementById('btn-cancel-confirm-modal').addEventListener('click', closeConfirmModal);
+      document.getElementById('btn-accept-confirm-modal').addEventListener('click', function () {
+        var cb = pendingConfirmCallback;
+        closeConfirmModal();
+        if (cb) cb();
+      });
+      confirmModal.addEventListener('click', function (e) {
+        if (e.target === confirmModal) closeConfirmModal();
+      });
+    }
 
     // Delegación global de clics
     document.addEventListener('click', function (e) {
@@ -3242,7 +3694,7 @@
       }
 
       if (target.closest('#btn-clear-bag')) {
-        clearBag();
+        requestClearBag();
         return;
       }
 
@@ -3411,20 +3863,45 @@
 
       var returnBtn = target.closest('[data-return-loan]');
       if (returnBtn) {
-        handleReturnLoan(returnBtn.getAttribute('data-return-loan'));
+        requestReturnLoan(returnBtn.getAttribute('data-return-loan'), false);
         return;
       }
 
-      // 11. Cancelar reserva
+      // 11. Cancelar solicitud de préstamo o reserva
+      var cancelLoanBtn = target.closest('[data-cancel-loan]');
+      if (cancelLoanBtn) {
+        requestCancelLoan(cancelLoanBtn.getAttribute('data-cancel-loan'), false);
+        return;
+      }
+
       var cancelResBtn = target.closest('[data-cancel-reservation]');
       if (cancelResBtn) {
-        handleCancelReservation(cancelResBtn.getAttribute('data-cancel-reservation'));
+        requestCancelReservation(cancelResBtn.getAttribute('data-cancel-reservation'), false);
         return;
       }
 
-      // 12. Confirmar bolsa
+      // 12. Confirmar bolsa y acciones post-confirmación
       if (target.closest('#btn-confirm-bag')) {
         confirmBagLoans();
+        return;
+      }
+
+      var bagGoBtn = target.closest('[data-bag-go]');
+      if (bagGoBtn) {
+        var goView = bagGoBtn.getAttribute('data-bag-go');
+        closeBagDrawer();
+        setView(goView);
+        return;
+      }
+
+      if (target.closest('[data-dismiss-bag-notice]')) {
+        state.bagNotice = null;
+        renderBagDrawer();
+        return;
+      }
+
+      if (target.closest('[data-close-bag]')) {
+        closeBagDrawer();
         return;
       }
 
@@ -3552,7 +4029,7 @@
       }
 
       if (target.closest('#btn-reset-demo')) {
-        resetDemoData();
+        requestResetDemoData();
         return;
       }
     });
@@ -3575,9 +4052,19 @@
           openBookDetail(card.getAttribute('data-open-book'));
         }
       } else if (e.key === 'Escape') {
+        var cm = document.getElementById('confirm-modal');
+        if (cm && cm.classList.contains('is-open')) {
+          closeConfirmModal();
+          return;
+        }
+        var lm = document.getElementById('logout-modal');
+        if (lm && lm.classList.contains('is-open')) {
+          lm.classList.remove('is-open');
+          lm.setAttribute('aria-hidden', 'true');
+          return;
+        }
         closeBagDrawer();
         closeNotificationsPopover();
-        document.getElementById('logout-modal').classList.remove('is-open');
       }
     });
 

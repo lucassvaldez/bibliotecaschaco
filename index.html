@@ -438,21 +438,61 @@
   <aside id="bag-drawer" class="bag-drawer" aria-label="Bolsa de préstamo" aria-hidden="true">
     <div class="bag-drawer__header">
       <h3>Bolsa de Préstamo</h3>
-      <button type="button" id="btn-close-bag" class="icon-close-btn" aria-label="Cerrar bolsa">&times;</button>
+      <button type="button" id="btn-close-bag" class="icon-close-btn" aria-label="Cerrar bolsa">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
     </div>
     <div id="bag-items-list" class="bag-drawer__body"></div>
     <div id="bag-drawer-footer" class="bag-drawer__footer"></div>
   </aside>
 
   <!-- Logout Modal -->
-  <div id="logout-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logout-title">
+  <div id="logout-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logout-title"
+    aria-hidden="true">
     <div class="modal-dialog">
+      <div class="modal-dialog__head">
+        <span class="section-kicker">Sesión de socio</span>
+        <button type="button" id="btn-close-logout" class="icon-close-btn" aria-label="Cerrar ventana">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <h3 id="logout-title">¿Cerrar sesión?</h3>
       <p>Tu sesión de socio activo (Lucas Valdez · Resistencia) seguirá vinculada a tus préstamos vigentes en
         Bibliotecas del Chaco.</p>
       <div class="modal-dialog__actions">
-        <button type="button" id="btn-cancel-logout" class="btn-secondary" style="height: 40px;">Cancelar</button>
-        <button type="button" id="btn-confirm-logout" class="btn-primary" style="height: 40px;">Cerrar sesión</button>
+        <button type="button" id="btn-cancel-logout" class="btn-secondary">Cancelar</button>
+        <button type="button" id="btn-confirm-logout" class="btn-primary">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Action Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title"
+    aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-dialog__head">
+        <span id="confirm-modal-kicker" class="section-kicker">Confirmar acción</span>
+        <button type="button" id="btn-close-confirm-modal" class="icon-close-btn" aria-label="Cerrar ventana">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <h3 id="confirm-modal-title">¿Confirmar acción?</h3>
+      <p id="confirm-modal-message"></p>
+      <div class="modal-dialog__actions">
+        <button type="button" id="btn-cancel-confirm-modal" class="btn-secondary">Volver</button>
+        <button type="button" id="btn-accept-confirm-modal" class="btn-primary">Confirmar</button>
       </div>
     </div>
   </div>
