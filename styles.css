@@ -4741,8 +4741,10 @@ body.is-scrolling::-webkit-scrollbar-thumb:hover,
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 0;
   padding: 16px 0;
+  height: 120px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 10px;
 }
 
@@ -6018,6 +6020,10 @@ body.is-scrolling::-webkit-scrollbar-thumb:hover,
 }
 
 @media (max-width: 740px) {
+  .trust-next-bar {
+    height: auto;
+    min-height: 120px;
+  }
   .featured-card {
     flex: 0 0 88%;
     padding: 18px;
