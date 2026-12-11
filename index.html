@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bibliotecas del Chaco · Sistema de Gestión y Préstamos Digitales</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Fixed Left Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar__top">
+        <!-- Brand Institucional arriba -->
+        <button type="button" id="btn-brand-home" class="sidebar__brand">
+          <div class="sidebar__brand-emblem" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+          </div>
+          <div class="sidebar__brand-text">
+            <span class="sidebar__brand-name">Bibliotecas<br>del Chaco</span>
+          </div>
+        </button>
+
+        <!-- Navigation Menu -->
+        <nav class="sidebar__nav">
+          <button type="button" class="nav-item is-active" data-view="dashboard">
+            <span class="nav-item__left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10.5L12 3l9 7.5"></path>
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"></path>
+              </svg>
+              <span>Inicio</span>
+            </span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="catalog">
+            <span class="nav-item__left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path>
+              </svg>
+              <span>Catálogo</span>
+            </span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="loans">
+            <span class="nav-item__left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Mis Préstamos</span>
+            </span>
+            <span id="sidebar-loans-badge" class="nav-badge">3</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="reservations">
+            <span class="nav-item__left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15.5 14"></polyline>
+              </svg>
+              <span>Reservas</span>
+            </span>
+            <span id="sidebar-reservations-badge" class="nav-badge nav-badge--subtle">1</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="history">
+            <span class="nav-item__left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                <path d="M3 3v5h5"></path>
+                <polyline points="12 7 12 12 15 14"></polyline>
+              </svg>
+              <span>Historial</span>
+            </span>
+            <span id="sidebar-history-badge" class="nav-badge nav-badge--subtle">6</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- User Profile Footer (ocupa todo el ancho del sidebar) -->
+      <div class="sidebar__user-footer" data-nav-go="profile" role="button" tabindex="0" title="Ver Mi Perfil">
+        <div class="user-card__avatar" aria-hidden="true">
+          LV
+          <span class="user-card__status-dot"></span>
+        </div>
+        <div class="user-card__info">
+          <div class="user-card__top">
+            <p class="user-card__greeting">Hola, Lucas</p>
+            <span id="sidebar-user-level" class="user-card__level" title="Nivel 2 · Lector Frecuente">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+              </svg>
+              <span>Nivel 2</span>
+            </span>
+          </div>
+          <p class="user-card__status">Socio activo · Resistencia</p>
+        </div>
+      </div>
+
+      <div class="sidebar__logout-footer">
+        <button type="button" id="btn-logout" class="nav-item nav-item--danger">
+          <span class="nav-item__left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            <span>Cerrar sesión</span>
+          </span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="app-main">
+      <!-- Sticky Top Header -->
+      <header class="top-header">
+        <div class="header-left">
+          <button type="button" id="btn-mobile-menu" class="mobile-menu-btn" aria-label="Abrir menú lateral">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <form id="header-search-form" class="header-search" role="search">
+          <input id="global-search" class="header-search__input" type="search"
+            placeholder="Buscar por título, autor, ISBN o temática..." autocomplete="off"
+            aria-label="Buscar libros en el catálogo">
+          <button type="button" id="clear-search" class="header-search__clear" aria-label="Limpiar búsqueda">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <button type="submit" id="submit-search" class="header-search__submit" aria-label="Buscar en catálogo"
+            title="Buscar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5"></circle>
+              <line x1="20" y1="20" x2="16.4" y2="16.4"></line>
+            </svg>
+          </button>
+        </form>
+
+        <div class="header-actions">
+          <button type="button" id="filter-available" class="quick-pill" aria-pressed="false">
+            <span class="quick-pill__dot" aria-hidden="true"></span>
+            <span>Disponibles ahora</span>
+          </button>
+
+          <button type="button" id="filter-new" class="quick-pill" aria-pressed="false">
+            <span>Novedades</span>
+          </button>
+
+          <div class="notif-wrap" id="notif-wrap">
+            <button type="button" id="btn-notifications" class="notif-btn" aria-label="Notificaciones de reservas"
+              aria-haspopup="true" aria-expanded="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span id="notif-count-badge" class="notif-btn__badge" hidden>0</span>
+            </button>
+
+            <div id="notif-popover" class="notif-popover" role="region" aria-label="Notificaciones de reservas" hidden>
+              <div class="notif-popover__head">
+                <div>
+                  <strong class="notif-popover__title">Notificaciones</strong>
+                  <span class="notif-popover__sub">Reservas disponibles</span>
+                </div>
+                <button type="button" id="btn-mark-notifs-read" class="notif-link-btn">Marcar leídas</button>
+              </div>
+              <div id="notif-list" class="notif-popover__body"></div>
+              <div id="notif-popover-footer" class="notif-popover__footer"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-open-bag" class="bag-btn" aria-label="Abrir bolsa de préstamo">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
+            </svg>
+            <span>Bolsa</span>
+            <span id="bag-count-badge" class="bag-btn__count">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Views -->
+      <main class="content-area">
+        <!-- VISTA 1: INICIO (Dashboard Principal) -->
+        <section id="view-dashboard" class="view-panel is-active" aria-label="Inicio">
+          <!-- Sección 1: Estantería Interactiva -->
+          <div class="dashboard-shelf-section">
+            <div class="section-header">
+              <div>
+                <span class="section-kicker">Recorrido visual</span>
+                <h1 class="section-title">Estantería Provincial</h1>
+              </div>
+              <div class="shelf-header-actions">
+                <form id="shelf-search-form" class="shelf-search" role="search" aria-label="Buscar en la estantería">
+                  <input type="search" id="shelf-search-input" class="shelf-search__input"
+                    placeholder="Buscar en la estantería..." autocomplete="off">
+                  <button type="button" id="shelf-search-clear" class="shelf-search__clear"
+                    aria-label="Limpiar búsqueda de estantería" hidden>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                  <button type="submit" id="shelf-search-submit" class="shelf-search__btn"
+                    aria-label="Buscar en estantería" title="Buscar en estantería">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                  </button>
+                </form>
+                <button type="button" id="btn-see-catalog" class="link-btn" data-nav-go="catalog">
+                  Ver catálogo completo
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="dashboard-bookshelf" class="bookshelf-stage"></div>
+          </div>
+
+          <!-- Sección 2: Destacados (Libros más pedidos) -->
+          <div class="featured-section">
+            <div class="section-header">
+              <div>
+                <span class="section-kicker">Los más pedidos</span>
+                <h2 class="section-title">Destacados</h2>
+              </div>
+            </div>
+
+            <div class="featured-carousel">
+              <div id="featured-books-grid" class="featured-track"></div>
+              <button type="button" id="featured-prev-btn" class="carousel-arrow carousel-arrow--prev is-hidden"
+                aria-label="Destacados anteriores">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+              </button>
+              <button type="button" id="featured-next-btn" class="carousel-arrow carousel-arrow--next"
+                aria-label="Siguientes destacados">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sección 2: Catálogo y Novedades + Widget Lateral -->
+          <div class="catalog-section">
+            <div class="section-header">
+              <div>
+                <span class="section-kicker">Acervo Provincial</span>
+                <h2 class="section-title">Catálogo y Novedades</h2>
+                <p class="section-subtitle">Explorá ejemplares digitales y stock físico en sedes de toda la provincia.
+                </p>
+              </div>
+            </div>
+
+            <div id="dashboard-categories" class="category-bar" role="tablist" aria-label="Categorías del catálogo">
+            </div>
+            <div id="active-filters-bar" class="active-filters-bar"></div>
+
+            <div class="catalog-split">
+              <div>
+                <div id="dashboard-books-grid" class="books-grid"></div>
+                <nav id="dashboard-pagination" class="pagination-bar" aria-label="Paginación del catálogo" hidden></nav>
+              </div>
+
+              <!-- Columna derecha secundaria (Widget) -->
+              <aside class="widget-column" aria-label="Autores destacados y sedes">
+                <section class="widget-card">
+                  <div class="widget-card__header">
+                    <h3 class="widget-card__title">Autores Chaqueños</h3>
+                    <span class="widget-card__sub">Destacados</span>
+                  </div>
+                  <div id="featured-authors-list" class="authors-list"></div>
+                </section>
+
+                <section class="widget-card">
+                  <div class="widget-card__header">
+                    <h3 class="widget-card__title">Red Provincial</h3>
+                    <span class="widget-card__sub">Sedes activas</span>
+                  </div>
+                  <div id="branches-mini-list" class="branches-mini-list"></div>
+                </section>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <!-- VISTA CATÁLOGO COMPLETO -->
+        <section id="view-catalog" class="view-panel" aria-label="Catálogo completo">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Búsqueda y Exploración</span>
+              <h1 class="section-title">Catálogo General</h1>
+              <p class="section-subtitle">Todos los títulos disponibles para préstamo digital o retiro presencial.</p>
+            </div>
+          </div>
+
+          <div class="catalog-filters-row">
+            <div id="catalog-categories" class="category-bar"></div>
+            <div class="catalog-results-row">
+              <span id="catalog-results-count" class="catalog-results-count">Mostrando <strong>1–15</strong> de
+                <strong>25</strong> ejemplares</span>
+              <div class="catalog-toolbar__controls">
+                <select id="catalog-modality-filter" class="select-control" aria-label="Filtrar por disponibilidad">
+                  <option value="all">Todas las disponibilidades</option>
+                  <option value="available">Con stock disponible</option>
+                  <option value="reserve">Solo lista de reserva</option>
+                </select>
+                <select id="catalog-sort" class="select-control" aria-label="Ordenar catálogo">
+                  <option value="featured">Orden destacado</option>
+                  <option value="title">Título (A–Z)</option>
+                  <option value="author">Autor (A–Z)</option>
+                  <option value="year">Más recientes</option>
+                  <option value="stock">Mayor disponibilidad</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="catalog-books-grid" class="books-grid books-grid--full"></div>
+          <nav id="catalog-pagination" class="pagination-bar" aria-label="Paginación del catálogo completo" hidden>
+          </nav>
+        </section>
+
+        <!-- VISTA MIS PRÉSTAMOS -->
+        <section id="view-loans" class="view-panel" aria-label="Mis Préstamos">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Gestión del Socio</span>
+              <h1 class="section-title">Mis Préstamos</h1>
+              <p class="section-subtitle">Administrá renovaciones, plazos de vencimiento y devoluciones.</p>
+            </div>
+          </div>
+
+          <div id="loans-full-list" class="active-loans-grid" style="margin-bottom: 36px;"></div>
+
+          <div class="section-header">
+            <div>
+              <h2 class="section-title" style="font-size: 18px;">Historial de devoluciones recientes</h2>
+            </div>
+          </div>
+          <div id="loans-history-list" class="history-list"></div>
+        </section>
+
+        <!-- VISTA RESERVAS -->
+        <section id="view-reservations" class="view-panel" aria-label="Reservas">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Lista de Espera</span>
+              <h1 class="section-title">Mis Reservas</h1>
+              <p class="section-subtitle">Te notificaremos apenas se libere un ejemplar para préstamo.</p>
+            </div>
+          </div>
+
+          <div id="reservations-full-list" class="list-stack"></div>
+        </section>
+
+        <!-- VISTA HISTORIAL -->
+        <section id="view-history" class="view-panel" aria-label="Mi Historial">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Actividad del Socio</span>
+              <h1 class="section-title">Mi Historial</h1>
+              <p class="section-subtitle">Registro completo de préstamos, devoluciones, renovaciones y reservas
+                realizadas.</p>
+            </div>
+          </div>
+
+          <div id="history-view-content"></div>
+        </section>
+
+        <!-- VISTA MI PERFIL -->
+        <section id="view-profile" class="view-panel" aria-label="Mi Perfil">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Credencial Provincial</span>
+              <h1 class="section-title">Mi Perfil de Socio</h1>
+            </div>
+          </div>
+          <div id="profile-view-content"></div>
+        </section>
+
+        <!-- VISTA 2: FICHA / DETALLE DEL LIBRO -->
+        <section id="view-detail" class="view-panel" aria-label="Ficha del libro">
+          <div id="book-detail-content"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Bag Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="bag-drawer" class="bag-drawer" aria-label="Bolsa de préstamo" aria-hidden="true">
+    <div class="bag-drawer__header">
+      <h3>Bolsa de Préstamo</h3>
+      <button type="button" id="btn-close-bag" class="icon-close-btn" aria-label="Cerrar bolsa">&times;</button>
+    </div>
+    <div id="bag-items-list" class="bag-drawer__body"></div>
+    <div id="bag-drawer-footer" class="bag-drawer__footer"></div>
+  </aside>
+
+  <!-- Logout Modal -->
+  <div id="logout-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logout-title">
+    <div class="modal-dialog">
+      <h3 id="logout-title">¿Cerrar sesión?</h3>
+      <p>Tu sesión de socio activo (Lucas Valdez · Resistencia) seguirá vinculada a tus préstamos vigentes en
+        Bibliotecas del Chaco.</p>
+      <div class="modal-dialog__actions">
+        <button type="button" id="btn-cancel-logout" class="btn-secondary" style="height: 40px;">Cancelar</button>
+        <button type="button" id="btn-confirm-logout" class="btn-primary" style="height: 40px;">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
