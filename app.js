@@ -2151,11 +2151,13 @@
                     '<div class="level-row__info">' +
                       '<div class="level-row__top">' +
                         '<strong>Nivel ' + lvl.level + ' · ' + escapeHtml(lvl.name) + '</strong>' +
-                        '<span class="level-row__req">' + lvl.minPoints + ' pts · ' + lvl.minReturned + ' dev.</span>' +
                       '</div>' +
                       '<p class="level-row__benefit">' + escapeHtml(lvl.benefit) + '</p>' +
                     '</div>' +
-                    '<span class="level-row__status" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusContent + '</span>' +
+                    '<div class="level-row__meta">' +
+                      '<span class="level-row__req">' + lvl.minPoints + ' pts · ' + lvl.minReturned + ' dev.</span>' +
+                      '<span class="level-row__status" title="' + statusTitle + '" aria-label="' + statusTitle + '">' + statusContent + '</span>' +
+                    '</div>' +
                   '</button>'
                 );
               }).join('') +

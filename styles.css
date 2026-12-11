@@ -5125,10 +5125,19 @@ body.is-scrolling::-webkit-scrollbar-thumb:hover,
   color: var(--text-primary);
 }
 
+.level-row__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .level-row__req {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .level-row__benefit {
